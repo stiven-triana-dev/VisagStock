@@ -32,7 +32,7 @@ export function rutasApi(pool: Pool, config: Config): Router {
     res.json({ estado: 'ok' });
   });
 
-  api.post('/sesion', limitarIntentos(10, 15 * 60 * 1000), (req, res) => {
+  api.post('/sesion', limitarIntentos(10, 15 * 60 * 1000, config.ENCABEZADO_IP_CLIENTE), (req, res) => {
     const { usuario, clave } = credenciales.parse(req.body);
     if (!credencialesValidas(config, usuario, clave)) {
       res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
@@ -46,7 +46,7 @@ export function rutasApi(pool: Pool, config: Config): Router {
     res.json({ activo: config.DEMO_ACTIVO });
   });
 
-  api.post('/sesion/invitado', limitarIntentos(30, 15 * 60 * 1000), (_req, res) => {
+  api.post('/sesion/invitado', limitarIntentos(30, 15 * 60 * 1000, config.ENCABEZADO_IP_CLIENTE), (_req, res) => {
     if (!config.DEMO_ACTIVO) {
       res.status(404).json({ error: 'La cuenta de invitado no está activa' });
       return;

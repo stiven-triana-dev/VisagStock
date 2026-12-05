@@ -21,3 +21,5 @@ services:
         generateValue: true
       - key: DEMO_ACTIVO
         value: "true"
+      - key: ENCABEZADO_IP_CLIENTE
+        value: CF-Connecting-IP

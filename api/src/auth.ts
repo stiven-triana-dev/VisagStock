@@ -89,11 +89,11 @@ export function mismoOrigen(req: Request, res: Response, next: NextFunction): vo
   next();
 }
 
-export function limitarIntentos(maximo: number, ventanaMs: number) {
+export function limitarIntentos(maximo: number, ventanaMs: number, encabezadoIp?: string) {
   const intentos = new Map<string, { cuenta: number; vence: number }>();
   return (req: Request, res: Response, next: NextFunction) => {
     const ahora = Date.now();
-    const clave = req.ip ?? 'desconocido';
+    const clave = (encabezadoIp && req.get(encabezadoIp)) || req.ip || 'desconocido';
     const registro = intentos.get(clave);
     const actual = !registro || registro.vence <= ahora ? { cuenta: 0, vence: ahora + ventanaMs } : registro;
     actual.cuenta += 1;

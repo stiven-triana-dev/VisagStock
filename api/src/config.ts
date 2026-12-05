@@ -11,6 +11,7 @@ const esquema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((valor) => valor === 'true'),
+  ENCABEZADO_IP_CLIENTE: z.string().trim().min(1).optional(),
 });
 
 export type Config = z.infer<typeof esquema>;

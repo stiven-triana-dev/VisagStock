@@ -112,6 +112,7 @@ Llena `api/.env`:
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Con qué se entra (la contraseña debe tener al menos 10 caracteres) |
 | `JWT_SECRETO` | Un texto secreto largo (mínimo 32 caracteres) para firmar las sesiones |
 | `DEMO_ACTIVO` | `true` muestra el botón **Entrar como invitado**; con `false` (o sin definir) solo entra el administrador |
+| `ENCABEZADO_IP_CLIENTE` | Opcional: el encabezado de donde sale la IP real del visitante para el límite de intentos. En Render es `CF-Connecting-IP`; en tu computador se deja sin definir |
 | `TEST_DATABASE_URL` | Opcional: un PostgreSQL donde las pruebas puedan crear bases temporales |
 
 Luego, en dos terminales:
@@ -132,7 +133,7 @@ npm start         # arranca la versión compilada
 
 ## Pruebas
 
-- **API (33 pruebas).** Cada ejecución crea una base PostgreSQL temporal con productos de ejemplo,
+- **API (35 pruebas).** Cada ejecución crea una base PostgreSQL temporal con productos de ejemplo,
   aplica las migraciones, prueba y la borra al final. Se revisan la sesión, la cookie, el bloqueo
   de otros sitios, la búsqueda sin tildes, los cinco tipos de movimiento, que una devolución dañada
   quede registrada **sin** volver a la venta, las tallas que no son del producto, los datos mal
@@ -140,6 +141,9 @@ npm start         # arranca la versión compilada
   También se revisa que el invitado entre sin contraseña, que sus movimientos y mínimos **no se
   guarden** pero sí se validen (no puede despachar lo que no hay) y que no pueda entrar si
   `DEMO_ACTIVO` está apagado.
+  Y dos pruebas del límite de intentos: detrás de Cloudflare el 11.º intento desde la misma IP real se
+  bloquea aunque cambie el servidor de Cloudflare, y sin `ENCABEZADO_IP_CLIENTE` una IP inventada en
+  `CF-Connecting-IP` no sirve para saltarse el límite.
 - **Pantallas (12 pruebas).** El formulario muestra cuánto quedará, no deja despachar ni dar de baja
   más de lo que hay, exige el estado de la prenda en una devolución, envía bien los datos y muestra
   los errores de la API. Con el invitado, el botón dice **Probar** y avisa que no se guarda. También se prueban los textos en español ("queda 1 unidad", "1.200 unidades").
@@ -150,7 +154,8 @@ Si `TEST_DATABASE_URL` no está definida, las pruebas de la API se saltan en vez
 
 El archivo `render.yaml` ya trae la configuración. En Render: **New → Blueprint**, se elige este
 repositorio y se llenan `DATABASE_URL` (la misma de VisagShop en Neon), `ADMIN_USERNAME` y
-`ADMIN_PASSWORD`. El secreto de las sesiones lo genera Render solo y `DEMO_ACTIVO` ya viene en `true`.
+`ADMIN_PASSWORD`. El secreto de las sesiones lo genera Render solo, `DEMO_ACTIVO` ya viene en `true`
+y `ENCABEZADO_IP_CLIENTE` en `CF-Connecting-IP`, porque delante de Render está Cloudflare.
 
 En línea: [visagstock.onrender.com](https://visagstock.onrender.com).
 
@@ -201,3 +206,4 @@ En línea: [visagstock.onrender.com](https://visagstock.onrender.com).
 | En el celular las tablas se cortaban: en el historial no se veían el tipo, el cambio ni lo que quedaba sin deslizar hacia el lado. | Una tabla de 8 columnas no cabe en 360 px; solo se podía ver deslizando, y casi nadie lo nota. | En pantallas pequeñas cada fila se muestra como una **tarjeta** (producto y cambio arriba, talla y lo que queda en medio, fecha abajo) usando solo CSS. Revisé las 5 pantallas en 14 anchos, de 320 a 2560 px, buscando cualquier elemento que se saliera. |
 | Revisando eso, una página de prueba "no ocupaba toda la pantalla". | Era la ventana de pruebas automáticas, fijada en 1280 px, no la página. Pero sirvió para ver que en pantallas muy anchas el encabezado y el contenido no estaban alineados. | El encabezado y el contenido ahora comparten el mismo ancho máximo (1320 px), como en VisagShop. |
 | En el buscador se borraba el espacio mientras se escribía. | Al actualizar la dirección, el texto se reemplazaba por la versión sin espacios del final. | Solo se reemplaza el texto si de verdad cambió la búsqueda. |
+| El límite de 10 intentos de inicio de sesión no funcionaba en línea: en una prueba pasaron 13 intentos fallidos seguidos y después los bloqueos salían al azar, mezclados con intentos que sí entraban. | Delante de Render está Cloudflare. La app contaba los intentos por la IP del último intermediario, y esa era la de un servidor de Cloudflare, que cambia en cada petición. Así cada servidor de Cloudflare tenía su propio contador, y además un visitante normal podía quedar bloqueado por culpa de otro. | Primero escribí una prueba que simula a Cloudflare (la IP real fija y el servidor cambiando) y vi que fallaba igual que en línea. Luego hice que el límite cuente por `CF-Connecting-IP`, el encabezado donde Cloudflare pone la IP real y que no deja falsificar (si alguien lo manda inventado, Cloudflare responde 403). Solo se usa si `ENCABEZADO_IP_CLIENTE` está configurada; sin ella, el encabezado se ignora. |
