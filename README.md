@@ -148,6 +148,8 @@ npm start         # arranca la versión compilada
   más de lo que hay, exige el estado de la prenda en una devolución, envía bien los datos y muestra
   los errores de la API. Con el invitado, el botón dice **Probar** y avisa que no se guarda. También se prueban los textos en español ("queda 1 unidad", "1.200 unidades").
 
+- **Conexión (2 pruebas).** Que una dirección de Neon con `sslmode=require` se convierta en `verify-full` y que las direcciones locales no cambien.
+
 Si `TEST_DATABASE_URL` no está definida, las pruebas de la API se saltan en vez de fallar.
 
 ## Render
@@ -189,6 +191,9 @@ En línea: [visagstock.onrender.com](https://visagstock.onrender.com).
    movimientos, uso el mismo código real dentro de una transacción y al final hago `ROLLBACK` en lugar
    de `COMMIT`. Así el invitado ve exactamente las mismas validaciones y cálculos, y la base queda
    como estaba.
+10. **Fijar lo que puede cambiar solo.** El paquete `pg` avisó que en su próxima versión grande
+    `sslmode=require` dejará de verificar el certificado del servidor. Para que nada cambie en silencio
+    al actualizar, la conexión pide `verify-full` de forma explícita, y Node quedó fijo en la versión 24.
 
 ## Problemas que tuve y cómo los resolví
 
@@ -207,3 +212,14 @@ En línea: [visagstock.onrender.com](https://visagstock.onrender.com).
 | Revisando eso, una página de prueba "no ocupaba toda la pantalla". | Era la ventana de pruebas automáticas, fijada en 1280 px, no la página. Pero sirvió para ver que en pantallas muy anchas el encabezado y el contenido no estaban alineados. | El encabezado y el contenido ahora comparten el mismo ancho máximo (1320 px), como en VisagShop. |
 | En el buscador se borraba el espacio mientras se escribía. | Al actualizar la dirección, el texto se reemplazaba por la versión sin espacios del final. | Solo se reemplaza el texto si de verdad cambió la búsqueda. |
 | El límite de 10 intentos de inicio de sesión no funcionaba en línea: en una prueba pasaron 13 intentos fallidos seguidos y después los bloqueos salían al azar, mezclados con intentos que sí entraban. | Delante de Render está Cloudflare. La app contaba los intentos por la IP del último intermediario, y esa era la de un servidor de Cloudflare, que cambia en cada petición. Así cada servidor de Cloudflare tenía su propio contador, y además un visitante normal podía quedar bloqueado por culpa de otro. | Primero escribí una prueba que simula a Cloudflare (la IP real fija y el servidor cambiando) y vi que fallaba igual que en línea. Luego hice que el límite cuente por `CF-Connecting-IP`, el encabezado donde Cloudflare pone la IP real y que no deja falsificar (si alguien lo manda inventado, Cloudflare responde 403). Solo se usa si `ENCABEZADO_IP_CLIENTE` está configurada; sin ella, el encabezado se ignora. |
+| Render mostraba un aviso de seguridad del paquete `pg` al arrancar. | `sslmode=require` hoy verifica el certificado, pero en `pg` 9 dejará de hacerlo. | `conSslVerificado()` en `api/src/db.ts` lo cambia a `verify-full`, que es lo que ya hacía. |
+
+## Mantenimiento
+
+| Qué | Versión | Hasta cuándo tiene soporte | Qué hacer entonces |
+| --- | --- | --- | --- |
+| Node.js | 24 (fija en `package.json`, en Render y en las pruebas) | Abril de 2028 | Subir a la siguiente versión LTS y correr las pruebas. |
+| PostgreSQL en las pruebas | 17 | Noviembre de 2029 | Subir la imagen de las pruebas. |
+
+Render construye con `npm ci`, que instala siempre las versiones de `package-lock.json`; solo cambian
+cuando yo las actualizo y pasan las pruebas.

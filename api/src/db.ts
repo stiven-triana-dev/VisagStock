@@ -3,8 +3,12 @@ import pg from 'pg';
 export type Pool = pg.Pool;
 export type Cliente = pg.PoolClient;
 
+export function conSslVerificado(url: string): string {
+  return url.replace(/([?&]sslmode=)(require|prefer|verify-ca)(?=&|$)/i, '$1verify-full');
+}
+
 export function crearPool(url: string): pg.Pool {
-  return new pg.Pool({ connectionString: url, max: 5, idleTimeoutMillis: 60_000 });
+  return new pg.Pool({ connectionString: conSslVerificado(url), max: 5, idleTimeoutMillis: 60_000 });
 }
 
 export async function enTransaccion<T>(

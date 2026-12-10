@@ -3,7 +3,7 @@
   "private": true,
   "description": "Inventario por talla de VisagShop: API en Node + TypeScript y pantallas en React + TypeScript",
   "engines": {
-    "node": ">=22.12"
+    "node": "24.x"
   },
   "workspaces": ["api", "web"],
   "scripts": {
