@@ -5,13 +5,17 @@
   "engines": {
     "node": "24.x"
   },
-  "workspaces": ["api", "web"],
+  "workspaces": [
+    "api",
+    "web"
+  ],
   "scripts": {
     "dev:api": "npm run dev -w api",
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w web && npm run build -w api",
     "start": "npm start -w api",
     "test": "npm run test --workspaces",
-    "typecheck": "npm run typecheck --workspaces"
+    "typecheck": "npm run typecheck --workspaces",
+    "test:cobertura": "npm run test:cobertura --workspaces"
   }
 }

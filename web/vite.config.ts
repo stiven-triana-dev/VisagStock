@@ -20,5 +20,11 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/pruebas/preparar.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/pruebas/**'],
+      reporter: ['text-summary', 'text'],
+    },
   },
 });
