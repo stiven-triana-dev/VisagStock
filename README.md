@@ -1,5 +1,12 @@
 # VisagStock
 
+[![Pruebas](https://github.com/stiven-triana-dev/VisagStock/actions/workflows/pruebas.yml/badge.svg)](https://github.com/stiven-triana-dev/VisagStock/actions/workflows/pruebas.yml)
+![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
+![Cobertura API 86 %](https://img.shields.io/badge/cobertura%20API-86%25-brightgreen)
+
 Inventario por talla para **VisagShop**, la tienda de ropa urbana de Lebrija (Santander).
 
 La tienda en línea sabe qué productos existen y en qué tallas vienen, pero no sabía **cuántas unidades
@@ -55,16 +62,23 @@ tardar un minuto en abrir, porque el plan gratis de Render duerme el servidor cu
 | **React 19 + React Router** | Las pantallas | Componentes reutilizables (la tabla de movimientos se usa en tres pantallas) y filtros guardados en la dirección de la página. |
 | **Vite** | Correr y compilar las pantallas | Arranca en milisegundos y en desarrollo reenvía `/api` al servidor. |
 | **Vitest + Supertest + Testing Library** | Pruebas | Prueban la API contra una base PostgreSQL real y las pantallas como las usaría una persona. |
+| **@vitest/coverage-v8** | Cobertura de código | Usa la cobertura que ya mide Node, sin cambiar el código, y aplica el mínimo en la misma ejecución. |
 | **GitHub Actions** | Correr las pruebas en cada cambio | Levanta su propio PostgreSQL y revisa tipos, pruebas y compilación. |
 | **Render** | Publicarla | Plan gratuito; la API y las pantallas salen en un solo servicio. |
 
 ## Cómo funciona por dentro
 
-```
-Navegador (React)  ──/api──▶  API (Express)  ──▶  PostgreSQL (Neon)
-                                                   ├─ public.products, sizes...  ← tablas de la tienda (solo se leen)
-                                                   └─ inventario.existencias      ← unidades por producto y talla
-                                                      inventario.movimientos      ← historial
+```mermaid
+flowchart LR
+    N["Navegador<br/>React 19"] -->|/api, cookie httpOnly| A["API Express 5<br/>TypeScript + Zod"]
+    A --> T[("public.products, sizes...<br/>tablas de VisagShop, solo lectura")]
+    A --> I[("inventario.existencias<br/>inventario.movimientos")]
+    subgraph Neon["PostgreSQL en Neon"]
+        T
+        I
+    end
+    GH["GitHub Actions<br/>tipos, pruebas y cobertura"] -.-> R["Render<br/>API + pantallas en un solo servicio"]
+    R -.-> A
 ```
 
 - **No se toca la tienda.** VisagStock solo *lee* los productos y tallas de VisagShop y escribe en su
@@ -151,6 +165,8 @@ npm start         # arranca la versión compilada
 - **Conexión (2 pruebas).** Que una dirección de Neon con `sslmode=require` se convierta en `verify-full` y que las direcciones locales no cambien.
 
 Si `TEST_DATABASE_URL` no está definida, las pruebas de la API se saltan en vez de fallar.
+
+**Cobertura (medida con Vitest en GitHub Actions el 12 de diciembre de 2026):** la API llega a **86 % de las líneas**, 75 % de las ramas y 87 % de las funciones. Las pantallas se quedan en **38 % de las líneas**, porque sus pruebas solo cubren el formulario de movimientos y los textos; el resto lo recorre VisagQA en el navegador. Si alguna baja de su mínimo (84 % y 36 % en líneas), el CI falla.
 
 ## Render
 

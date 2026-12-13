@@ -25,6 +25,7 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/pruebas/**'],
       reporter: ['text-summary', 'text'],
+      thresholds: { lines: 36, branches: 36, functions: 22, statements: 34 },
     },
   },
 });
