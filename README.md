@@ -158,15 +158,22 @@ npm start         # arranca la versión compilada
   Y dos pruebas del límite de intentos: detrás de Cloudflare el 11.º intento desde la misma IP real se
   bloquea aunque cambie el servidor de Cloudflare, y sin `ENCABEZADO_IP_CLIENTE` una IP inventada en
   `CF-Connecting-IP` no sirve para saltarse el límite.
-- **Pantallas (12 pruebas).** El formulario muestra cuánto quedará, no deja despachar ni dar de baja
+- **Pantallas (57 pruebas).** El formulario muestra cuánto quedará, no deja despachar ni dar de baja
   más de lo que hay, exige el estado de la prenda en una devolución, envía bien los datos y muestra
   los errores de la API. Con el invitado, el botón dice **Probar** y avisa que no se guarda. También se prueban los textos en español ("queda 1 unidad", "1.200 unidades").
+  Las cinco páginas se prueban como las usaría una persona, con una API simulada: la entrada (no deja enviar
+  sin datos, quita los espacios del usuario, muestra la clave mala y el botón de invitado solo si la demo
+  está activa), el resumen (cifras, singular y plural, tallas por reponer, inventario vacío), los productos
+  (estado por talla, filtros, búsqueda que espera a que termines de escribir y páginas), el detalle con el
+  mínimo editable y el historial con sus filtros. También la sesión (recordarla, salir aunque el servidor
+  falle, cerrarse cuando vence), el cliente de la API (errores con sus campos, sin conexión, una clave mala
+  no cierra la sesión) y la página que no existe.
 
 - **Conexión (2 pruebas).** Que una dirección de Neon con `sslmode=require` se convierta en `verify-full` y que las direcciones locales no cambien.
 
 Si `TEST_DATABASE_URL` no está definida, las pruebas de la API se saltan en vez de fallar.
 
-**Cobertura (medida con Vitest en GitHub Actions el 12 de diciembre de 2026):** la API llega a **86 % de las líneas**, 75 % de las ramas y 87 % de las funciones. Las pantallas se quedan en **38 % de las líneas**, porque sus pruebas solo cubren el formulario de movimientos y los textos; el resto lo recorre VisagQA en el navegador. Si alguna baja de su mínimo (84 % y 36 % en líneas), el CI falla.
+**Cobertura (medida con Vitest en GitHub Actions el 12 de diciembre de 2026):** la API llega a **86 % de las líneas**, 75 % de las ramas y 87 % de las funciones. Las pantallas llegan a **97 % de las líneas** y 91 % de las ramas (medido el 15 de diciembre de 2026; antes estaban en 38 % porque solo se probaban el formulario de movimientos y los textos). Si alguna baja de su mínimo (84 % y 95 % en líneas), el CI falla. Para comprobar que las pruebas nuevas sirven, rompí a propósito cinco reglas (no quitar los espacios del usuario, aceptar un mínimo negativo, que una clave mala cierre la sesión, buscar en cada tecla y mostrar como alerta una talla disponible) y cada una hizo fallar una prueba.
 
 ## Render
 
@@ -210,6 +217,12 @@ En línea: [visagstock.onrender.com](https://visagstock.onrender.com).
 10. **Fijar lo que puede cambiar solo.** El paquete `pg` avisó que en su próxima versión grande
     `sslmode=require` dejará de verificar el certificado del servidor. Para que nada cambie en silencio
     al actualizar, la conexión pide `verify-full` de forma explícita, y Node quedó fijo en la versión 24.
+11. **Separar el arranque de la lógica para poder probarla.** `main.tsx` mezclaba montar la app con decidir si
+   mostrar la entrada o el inventario. Pasé esa decisión a `aplicacion.tsx` y `main.tsx` quedó solo
+   arrancando; así se prueba sin tocar el navegador de verdad.
+12. **Simular la API una sola vez.** Un ayudante (`pruebas/apiFalsa.ts`) responde por ruta y método y anota cada
+   petición. Con eso las pruebas de las pantallas comprueban qué se pidió (por ejemplo, que la búsqueda
+   pida una sola vez) sin repetir código en cada archivo.
 
 ## Problemas que tuve y cómo los resolví
 
