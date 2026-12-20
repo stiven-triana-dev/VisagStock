@@ -342,8 +342,8 @@ export async function listarMovimientos(pool: Pool, filtros: FiltrosMovimientos)
   const desplazamiento = (filtros.pagina - 1) * filtros.porPagina;
   const { rows } = await pool.query<Movimiento>(
     `${SELECT_MOVIMIENTOS} ${where} ORDER BY m.fecha DESC, m.id DESC
-      LIMIT ${filtros.porPagina} OFFSET ${desplazamiento}`,
-    parametros,
+      LIMIT $${parametros.length + 1} OFFSET $${parametros.length + 2}`,
+    [...parametros, filtros.porPagina, desplazamiento],
   );
   return { total: conteo[0]?.total ?? 0, pagina: filtros.pagina, porPagina: filtros.porPagina, movimientos: rows };
 }
