@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { isIPv6 } from 'node:net';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
@@ -89,11 +90,23 @@ export function mismoOrigen(req: Request, res: Response, next: NextFunction): vo
   next();
 }
 
+export function redDe(ip: string): string {
+  const ipv4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
+  if (ipv4) return ipv4;
+  if (!isIPv6(ip)) return ip;
+  const [inicio = '', fin] = ip.split('::');
+  const izquierda = inicio ? inicio.split(':') : [];
+  const derecha = fin ? fin.split(':') : [];
+  const ceros = fin === undefined ? 0 : Math.max(0, 8 - izquierda.length - derecha.length);
+  const grupos = [...izquierda, ...Array<string>(ceros).fill('0'), ...derecha].slice(0, 4);
+  return `${grupos.map((grupo) => Number.parseInt(grupo, 16).toString(16)).join(':')}::/64`;
+}
+
 export function limitarIntentos(maximo: number, ventanaMs: number, encabezadoIp?: string) {
   const intentos = new Map<string, { cuenta: number; vence: number }>();
   return (req: Request, res: Response, next: NextFunction) => {
     const ahora = Date.now();
-    const clave = (encabezadoIp && req.get(encabezadoIp)) || req.ip || 'desconocido';
+    const clave = redDe((encabezadoIp && req.get(encabezadoIp)?.trim()) || req.ip || 'desconocido');
     const registro = intentos.get(clave);
     const actual = !registro || registro.vence <= ahora ? { cuenta: 0, vence: ahora + ventanaMs } : registro;
     actual.cuenta += 1;

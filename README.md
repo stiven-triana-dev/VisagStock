@@ -96,7 +96,7 @@ Todas las rutas empiezan por `/api`. Las marcadas con 🔒 piden sesión.
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
 | GET | `/estado` | Responde `ok` (lo usa Render para saber si está viva) |
-| POST | `/sesion` | Inicia sesión (máximo 10 intentos cada 15 minutos) |
+| POST | `/sesion` | Inicia sesión (máximo 10 intentos cada 15 minutos por conexión; en IPv6 cuenta toda la red) |
 | GET | `/invitado` | Dice si la cuenta de invitado está activa |
 | POST | `/sesion/invitado` | Entra como invitado, sin contraseña |
 | GET / DELETE | `/sesion` | Consulta o cierra la sesión |
@@ -147,7 +147,7 @@ npm start         # arranca la versión compilada
 
 ## Pruebas
 
-- **API (35 pruebas).** Cada ejecución crea una base PostgreSQL temporal con productos de ejemplo,
+- **API (42 pruebas).** Cada ejecución crea una base PostgreSQL temporal con productos de ejemplo,
   aplica las migraciones, prueba y la borra al final. Se revisan la sesión, la cookie, el bloqueo
   de otros sitios, la búsqueda sin tildes, los cinco tipos de movimiento, que una devolución dañada
   quede registrada **sin** volver a la venta, las tallas que no son del producto, los datos mal
@@ -155,9 +155,10 @@ npm start         # arranca la versión compilada
   También se revisa que el invitado entre sin contraseña, que sus movimientos y mínimos **no se
   guarden** pero sí se validen (no puede despachar lo que no hay) y que no pueda entrar si
   `DEMO_ACTIVO` está apagado.
-  Y dos pruebas del límite de intentos: detrás de Cloudflare el 11.º intento desde la misma IP real se
+  Y las pruebas del límite de intentos: detrás de Cloudflare el 11.º intento desde la misma IP real se
   bloquea aunque cambie el servidor de Cloudflare, y sin `ENCABEZADO_IP_CLIENTE` una IP inventada en
-  `CF-Connecting-IP` no sirve para saltarse el límite.
+  `CF-Connecting-IP` no sirve para saltarse el límite. Tampoco sirve cambiar de dirección dentro de la
+  misma red IPv6.
 - **Pantallas (57 pruebas).** El formulario muestra cuánto quedará, no deja despachar ni dar de baja
   más de lo que hay, exige el estado de la prenda en una devolución, envía bien los datos y muestra
   los errores de la API. Con el invitado, el botón dice **Probar** y avisa que no se guarda. También se prueban los textos en español ("queda 1 unidad", "1.200 unidades").
@@ -241,6 +242,7 @@ En línea: [visagstock.onrender.com](https://visagstock.onrender.com).
 | Revisando eso, una página de prueba "no ocupaba toda la pantalla". | Era la ventana de pruebas automáticas, fijada en 1280 px, no la página. Pero sirvió para ver que en pantallas muy anchas el encabezado y el contenido no estaban alineados. | El encabezado y el contenido ahora comparten el mismo ancho máximo (1320 px), como en VisagShop. |
 | En el buscador se borraba el espacio mientras se escribía. | Al actualizar la dirección, el texto se reemplazaba por la versión sin espacios del final. | Solo se reemplaza el texto si de verdad cambió la búsqueda. |
 | El límite de 10 intentos de inicio de sesión no funcionaba en línea: en una prueba pasaron 13 intentos fallidos seguidos y después los bloqueos salían al azar, mezclados con intentos que sí entraban. | Delante de Render está Cloudflare. La app contaba los intentos por la IP del último intermediario, y esa era la de un servidor de Cloudflare, que cambia en cada petición. Así cada servidor de Cloudflare tenía su propio contador, y además un visitante normal podía quedar bloqueado por culpa de otro. | Primero escribí una prueba que simula a Cloudflare (la IP real fija y el servidor cambiando) y vi que fallaba igual que en línea. Luego hice que el límite cuente por `CF-Connecting-IP`, el encabezado donde Cloudflare pone la IP real y que no deja falsificar (si alguien lo manda inventado, Cloudflare responde 403). Solo se usa si `ENCABEZADO_IP_CLIENTE` está configurada; sin ella, el encabezado se ignora. |
+| Con IPv6, el límite de intentos se podía saltar. Lo encontré primero en VisagCompras y vi que aquí pasaba igual. | A cada casa le dan millones de direcciones IPv6 y yo contaba cada una por separado: bastaba cambiar de dirección para tener 10 intentos nuevos. | Escribí una prueba que cambia de dirección en cada intento y la vi fallar. Ahora `redDe()` agrupa por los primeros 64 bits, que son los de la red. Las direcciones IPv4 siguen contando una por una. |
 | Render mostraba un aviso de seguridad del paquete `pg` al arrancar. | `sslmode=require` hoy verifica el certificado, pero en `pg` 9 dejará de hacerlo. | `conSslVerificado()` en `api/src/db.ts` lo cambia a `verify-full`, que es lo que ya hacía. |
 | CodeQL marcó 5 fallas «altas», entre ellas una inyección SQL en el historial de movimientos. | El `LIMIT` y el `OFFSET` se pegaban dentro del texto de la consulta. Zod ya los validaba como enteros, pero la consulta no debía depender de eso. Las otras 4 no eran reales: CodeQL no reconoce mi límite de intentos propio ni la protección de `SameSite=Strict` más `mismoOrigen`. | Paso el `LIMIT` y el `OFFSET` como parámetros de PostgreSQL, igual que los filtros. Las otras 4 las descarté en GitHub explicando por qué cada una. |
 

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { crearApp } from '../src/app.js';
+import { redDe } from '../src/auth.js';
 import type { Pool } from '../src/db.js';
 import { configPrueba } from './ayuda.js';
 
@@ -44,5 +45,23 @@ describe('límite de intentos de inicio de sesión', () => {
     }
 
     expect((await desdeLaMismaConexion('198.51.100.99')).status).toBe(429);
+  });
+
+  it('cambiar de dirección dentro de la misma red IPv6 no evita el límite', async () => {
+    const app = crearApp(sinBase, { ...configPrueba, ENCABEZADO_IP_CLIENTE: 'CF-Connecting-IP' });
+    for (let numero = 1; numero <= 10; numero += 1) expect((await intento(app, `2001:db8:1:2::${numero}`)).status).toBe(401);
+    expect((await intento(app, '2001:DB8:1:2:a:b:c:d')).status).toBe(429);
+    expect((await intento(app, '2001:db8:1:3::1')).status).toBe(401);
+  });
+
+  it.each([
+    ['2001:db8:1:2::9', '2001:db8:1:2::/64'],
+    ['2001:0db8:0001:0002:ffff:0:0:1', '2001:db8:1:2::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['::1', '0:0:0:0::/64'],
+    ['::ffff:203.0.113.9', '203.0.113.9'],
+    ['203.0.113.9', '203.0.113.9'],
+  ])('agrupa %s como %s', (ip, red) => {
+    expect(redDe(ip)).toBe(red);
   });
 });
